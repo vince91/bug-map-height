@@ -1,11 +1,9 @@
-import {Stack} from 'expo-router';
-import 'react-native-reanimated';
+import {Tabs} from 'expo-router';
 
-export default function RootLayout() {
+export default function TabsLayout() {
   return (
-    <Stack>
-      <Stack.Screen name="index" options={{headerShown: true, title: 'Home'}}/>
-      <Stack.Screen name="map" options={{headerShown: true, title: 'Map'}}/>
-    </Stack>
+    <Tabs>
+      <Tabs.Screen name={'index'}/>
+    </Tabs>
   );
 }

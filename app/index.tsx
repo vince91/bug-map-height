@@ -1,133 +1,79 @@
-import {Button, NativeEventEmitter, View} from 'react-native';
-import MapsIndoors, {
-  MapControl,
-  MapView,
-  MPCameraPosition,
-  MPCameraUpdate,
-  MPGeometry,
-  MPLocation,
-  MPMapConfig,
-  MPPoint
-} from "@mapsindoors/react-native-maps-indoors-mapbox";
-import {GestureHandlerRootView} from "react-native-gesture-handler";
-import {useEffect, useState} from "react";
-import {MyPositionProvider} from "@/src/positionProvider";
+import {useEffect, useState} from 'react';
+import {NativeEventEmitter, StyleSheet, useWindowDimensions, View} from 'react-native';
 
-const position = new MPPoint(31.661569, -7.979266);
+import MapsIndoors, {MapControl, MapView, MPMapConfig, MPVenue} from '@mapsindoors/react-native-maps-indoors-mapbox';
 
-export default function MapScreen() {
-  const [width, setWidth] = useState<number>();
-  const [height, setHeight] = useState<number>();
-  const [mapControl, setMapControl] = useState<MapControl | null>(null);
+export function useMapInitialization() {
 
 
-  const load = async () => {
-    try {
-      const apiKey = process.env.EXPO_PUBLIC_MAPSINDOORS_API_KEY;
+  useEffect(() => {
 
-      if (!apiKey) {
-        console.error("No API key provided");
-        return;
-      }
+    const apiKey = process.env.EXPO_PUBLIC_MAPSINDOORS_API_KEY;
 
-      console.log('Loading MapsIndoors...');
-      await MapsIndoors.load(apiKey);
+    MapsIndoors.load(apiKey!)
+      .then(async () => {
+        // Create the MapControl. Which will be using the MapView of the component.
+        const mapControlInstance = await MapControl.create(
+          new MPMapConfig({
+            useDefaultMapsIndoorsStyle: true,
+            showUserPosition: true
+          }),
+          NativeEventEmitter
+        );
 
+        // Get a venue and move the camera to it.
+        const venue: MPVenue = (await MapsIndoors.getVenues()).getAll()[0];
+        await mapControlInstance.goTo(venue);
 
-      console.log('Creating MapControl...');
+        mapControlInstance.showUserPosition(true);
 
-      const mapControl = await MapControl.create(new MPMapConfig({
-        useDefaultMapsIndoorsStyle: true,
-        mapsIndoorsTransitionLevel: 0
-      }), NativeEventEmitter);
-
-
-      console.log('Moving to venue...');
-      const venue = (await MapsIndoors.getVenues()).getAll()[0];
-
-      const cameraPosition = MPCameraPosition.create({
-        target: venue.position,
-        zoom: 14 // set the zoom level to the minimum level to see the venue details
+      })
+      .catch(e => {
+        console.log('MapsIndoors load error:', e);
       });
 
-      await mapControl.moveCamera(
-        MPCameraUpdate.fromCameraPosition(cameraPosition)
-      );
-
-      //Creating the position provider
-      let positionProvider = new MyPositionProvider();
-
-      //Assigning the position provider to MapsIndoors
-      await MapsIndoors.setPositionProvider(positionProvider);
-
-      await mapControl.showUserPosition(true);
-
-      positionProvider.updatePosition(position);
-
-      console.log('Done!');
-
-      setMapControl(mapControl);
-
-    } catch (e) {
-      console.error('Error while loading MapsIndoors:', e);
-    }
-  };
-
-  // Load MapsIndoors when the app mounts, i.e. the MapView should be ready.
-  useEffect(() => {
-    load().catch((reason) => {
-      console.error('MapsIndoors failed to load:', reason)
-    });
   }, []);
 
-  const handleZoomToPosition = () => {
-    const location = MPLocation.create({
-      id: 'my-location',
-      geometryType: MPGeometry.point,
-      properties: {
-        name: 'My location',
-        aliases: [],
-        fields: {},
-        categories: {
-          'My location': 'My location'
-        },
-        floor: 0,
-        floorName: '',
-        building: '',
-        venue: '',
-        type: 'My location',
-        description: 'My location',
-        externalId: '',
-        activeFrom: null,
-        activeTo: null,
-        imageUrl: null,
-        locationType: 'poi',
-        bookable: false,
-        anchor: position.toJSON()
-      },
-      geometry: position.toJSON()
-    })
-    mapControl?.goTo(location);
-  }
+}
+
+
+export default function ResortMapScreenContent({mapId}: Readonly<{ mapId: string }>) {
+  const [height, setHeight] = useState<number | null>(null);
+
+  useMapInitialization();
+
+  const dimensions = useWindowDimensions();
 
   return (
-    <GestureHandlerRootView style={{flex: 1, backgroundColor: "red"}} onLayout={(event) => {
-      const {width, height} = event.nativeEvent.layout;
-      setWidth(width);
-      setHeight(height);
-    }}>
-      <View style={{
-        position: "absolute", top: 20, left: 20, zIndex: 100,
-      }}>
-        <Button title="Zoom to position" onPress={handleZoomToPosition}/>
+    <View style={styles.container}>
+      <View
+        style={styles.mapContainer}
+        onLayout={layout => {
+          setHeight(layout.nativeEvent.layout.height);
+        }}
+      >
+        <View
+          style={styles.mapContainer}
+        />
+        {height !== null && (
+          <MapView
+            style={{
+              width: dimensions.width,
+              height: height
+            }}
+          />
+
+        )}
       </View>
-
-      {width && height && <MapView style={{
-        width: width,
-        height: height,
-        flex: 1,
-      }}/>}
-    </GestureHandlerRootView>
-
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  mapContainer: {
+    flex: 1,
+  },
+});
